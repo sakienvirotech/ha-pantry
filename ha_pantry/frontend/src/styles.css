@@ -211,11 +211,15 @@ fieldset {
   overflow-wrap: anywhere;
 }
 
-.due-date {
+.stock-field {
   display: grid;
   gap: 4px;
   max-width: 20rem;
   margin: 24px auto 0;
+}
+
+.stock-field + .stock-field {
+  margin-top: 12px;
 }
 
 .problem {

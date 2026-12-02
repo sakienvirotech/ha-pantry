@@ -1,11 +1,13 @@
 import { Fragment } from "preact";
 import { useState } from "preact/hooks";
-import type { Product } from "./api";
+import type { Named, Product } from "./api";
 import { isSavedOpenFoodFactsPicture, PictureCredit } from "./credits";
 
 interface Props {
   product: Product;
-  onAddStock: (bestBeforeDate: string | null) => Promise<boolean>;
+  /** Grocy's locations, empty until they've loaded. */
+  locations: Named[];
+  onAddStock: (bestBeforeDate: string | null, locationId: number | null) => Promise<boolean>;
   onRemoveStock: () => Promise<boolean>;
   onUnlinkBarcode: (barcodeId: number) => void;
   onBack: () => void;
@@ -13,6 +15,7 @@ interface Props {
 
 export function ProductDetail({
   product,
+  locations,
   onAddStock,
   onRemoveStock,
   onUnlinkBarcode,
@@ -20,6 +23,10 @@ export function ProductDetail({
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [dueDate, setDueDate] = useState("");
+  // Starts at the product's own location, and stays as picked for each + on this screen.
+  const [locationId, setLocationId] = useState<number | null>(product.location_id ?? null);
+  // Without the list, or with a location it doesn't have, Grocy picks the product's own.
+  const chosenLocation = locations.some((l) => l.id === locationId) ? locationId : null;
 
   async function changeStock(change: () => Promise<boolean>) {
     setBusy(true);
@@ -48,7 +55,7 @@ export function ProductDetail({
       <dl class="facts">
         <dt>Unit</dt>
         <dd>{product.unit}</dd>
-        <dt>Location</dt>
+        <dt>Default location</dt>
         <dd>{product.location ?? "Not set"}</dd>
         <dt>Group</dt>
         <dd>{product.group ?? "None"}</dd>
@@ -61,7 +68,7 @@ export function ProductDetail({
       </dl>
 
       {/* Before the buttons, as the date applies to stock added after it's picked. */}
-      <label class="due-date">
+      <label class="stock-field">
         Due date for added stock
         <input
           type="date"
@@ -70,6 +77,22 @@ export function ProductDetail({
         />
         <small>Leave blank for never overdue.</small>
       </label>
+      {locations.length > 0 && (
+        <label class="stock-field">
+          Location for added stock
+          <select
+            value={chosenLocation ?? ""}
+            onChange={(event) => setLocationId(Number(event.currentTarget.value) || null)}
+          >
+            {chosenLocation === null && <option value="">Product's default</option>}
+            {locations.map((location) => (
+              <option key={location.id} value={location.id}>
+                {location.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div class="stock">
         <button
           type="button"
@@ -84,7 +107,7 @@ export function ProductDetail({
           type="button"
           aria-label="Add 1"
           disabled={busy}
-          onClick={() => changeStock(() => onAddStock(dueDate || null))}
+          onClick={() => changeStock(() => onAddStock(dueDate || null, chosenLocation))}
         >
           +
         </button>

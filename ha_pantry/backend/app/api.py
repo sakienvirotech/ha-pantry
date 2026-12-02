@@ -88,6 +88,8 @@ class BarcodeCreate(WriteModel):
 class StockAdd(WriteModel):
     amount: int = Field(default=1, ge=1, le=9999)
     best_before_date: date | None = None
+    # Where the stock goes. Grocy uses the product's own location when it's left out.
+    location_id: int | None = None
 
 
 class StockRemove(WriteModel):
@@ -110,7 +112,9 @@ class ProductView(BaseModel):
     # Whole numbers here, but Grocy allows fractions.
     stock_amount: int | float
     unit: str
+    # The product's default location, where added stock goes unless another is picked.
     location: str | None
+    location_id: int | None = None
     group: str | None
     barcodes: list[BarcodeRead]
     # Grocy's file name, which changes whenever the picture does.
@@ -203,6 +207,7 @@ def product_view(grocy: Grocy, product_id: int, userfield_names: list[str]) -> P
         stock_amount=details.get("stock_amount") or 0,
         unit=(details.get("quantity_unit_stock") or {}).get("name", ""),
         location=(details.get("location") or {}).get("name"),
+        location_id=int(product["location_id"]) if product.get("location_id") else None,
         group=group,
         picture=product.get("picture_file_name") or None,
         barcodes=[
@@ -383,14 +388,19 @@ def add_stock(
     userfield_names: UserfieldNamesDep,
     body: StockAdd = StockAdd(),
 ):
-    grocy.post(
-        f"stock/products/{product_id}/add",
-        {
-            "amount": body.amount,
-            "best_before_date": (body.best_before_date or NEVER_DUE).isoformat(),
-            "transaction_type": "purchase",
-        },
-    )
+    stock = {
+        "amount": body.amount,
+        "best_before_date": (body.best_before_date or NEVER_DUE).isoformat(),
+        "transaction_type": "purchase",
+    }
+    if body.location_id is not None:
+        # Checked here, as Grocy's answer to an unknown location isn't known.
+        if body.location_id not in {int(row["id"]) for row in grocy.get("objects/locations")}:
+            raise GrocyError(
+                400, "That location isn't in Grocy. Reload the page to see Grocy's locations."
+            )
+        stock["location_id"] = body.location_id
+    grocy.post(f"stock/products/{product_id}/add", stock)
     return product_view(grocy, product_id, userfield_names)
 
 

@@ -90,6 +90,7 @@ def test_scan_finds_a_product_by_any_barcode(client, grocy):
         "stock_amount": 2,
         "unit": "Piece",
         "location": "Pantry",
+        "location_id": 3,
         "group": None,
         "barcodes": [
             {"id": body["barcodes"][0]["id"], "code": "111111"},
@@ -188,6 +189,25 @@ def test_add_stock_is_never_due_unless_a_date_is_given(client, grocy):
     body = client.post(url, json={"amount": 2, "best_before_date": "2027-01-31"}).json()
     assert body["stock_amount"] == 3
     assert [due for _, due in grocy.stock[product_id]] == ["2999-12-31", "2027-01-31"]
+
+
+def test_add_stock_to_a_chosen_location(client, grocy):
+    product_id = grocy.add_product("Oats")
+    url = f"/api/products/{product_id}/stock/add"
+
+    client.post(url)
+    assert client.post(url, json={"location_id": 2}).json()["stock_amount"] == 2
+    sent = [body for method, path, body in grocy.calls if path.endswith("/add")]
+    assert "location_id" not in sent[0]
+    assert sent[1]["location_id"] == 2
+
+
+def test_add_stock_to_an_unknown_location_is_rejected(client, grocy):
+    product_id = grocy.add_product("Oats")
+    response = client.post(f"/api/products/{product_id}/stock/add", json={"location_id": 99})
+    assert response.status_code == 400
+    assert "location" in response.json()["detail"]
+    assert grocy.amount(product_id) == 0
 
 
 def test_remove_stock(client, grocy):

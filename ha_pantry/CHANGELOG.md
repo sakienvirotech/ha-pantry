@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- Pick the Grocy location for added stock on a product. It starts at the product's default location and stays as picked for each + on that screen. The product's own location isn't changed.
+
 ## 0.6.1
 
 - Fix the Grocy link on a product, which gave a 404 with the Grocy App. Home Assistant now serves App panels at a new address and always opens them at their front page, so the link is now "Open Grocy". A Grocy outside Home Assistant still opens at the product.

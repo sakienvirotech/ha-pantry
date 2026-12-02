@@ -14,7 +14,9 @@ export interface Product {
   name: string;
   stock_amount: number;
   unit: string;
+  /** The product's default location, where added stock goes unless another is picked. */
   location: string | null;
+  location_id?: number | null;
   group: string | null;
   barcodes: Barcode[];
   /** Grocy's picture file name, or null when the product has no picture. */
@@ -136,10 +138,12 @@ export const createProduct = (product: NewProduct) =>
 /** Creates a unit by name only. Plurals and conversions are set up in Grocy. */
 export const createUnit = (name: string) => request<Named>("units", "POST", { name });
 
-export const addStock = (id: number, bestBeforeDate: string | null) =>
+/** Leaving out the location puts the stock in the product's default location. */
+export const addStock = (id: number, bestBeforeDate: string | null, locationId: number | null) =>
   request<Product>(`products/${id}/stock/add`, "POST", {
     amount: 1,
     best_before_date: bestBeforeDate,
+    ...(locationId === null ? {} : { location_id: locationId }),
   });
 
 export const removeStock = (id: number) =>

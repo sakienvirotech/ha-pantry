@@ -139,7 +139,8 @@ function App() {
           <ProductDetail
             key={id}
             product={view.product}
-            onAddStock={(date) => update(() => api.addStock(id, date))}
+            locations={setup?.locations ?? []}
+            onAddStock={(date, locationId) => update(() => api.addStock(id, date, locationId))}
             onRemoveStock={() => update(() => api.removeStock(id))}
             onUnlinkBarcode={(barcodeId) => update(() => api.unlinkBarcode(id, barcodeId))}
             onBack={() => setView(HOME)}
